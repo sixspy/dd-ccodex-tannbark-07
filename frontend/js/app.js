@@ -10,6 +10,8 @@ createApp({
     ViewGauge,
     ViewBins,
     ViewShip,
+    ViewFat,
+    ViewDrums,
     ViewStubs,
     ViewHandbook,
   },
@@ -25,11 +27,13 @@ createApp({
       { id: "pickle", name: "浸酸测值", step: 2 },
       { id: "seal", name: "鞣液封存", step: 3 },
       { id: "batches", name: "鞣制结批", step: 4 },
-      { id: "gauge", name: "厚度检选", step: 5 },
-      { id: "bins", name: "成革库位", step: 6 },
-      { id: "ship", name: "裁样发运", step: 7 },
-      { id: "stubs", name: "外设空桩", step: 8 },
-      { id: "handbook", name: "工艺手册", step: 9 },
+      { id: "fat", name: "加脂计量", step: 5 },
+      { id: "drums", name: "转鼓负荷", step: 6 },
+      { id: "gauge", name: "厚度检选", step: 7 },
+      { id: "bins", name: "成革库位", step: 8 },
+      { id: "ship", name: "裁样发运", step: 9 },
+      { id: "stubs", name: "外设空桩", step: 10 },
+      { id: "handbook", name: "工艺手册", step: 11 },
     ];
 
     const canWrite = computed(() => user.value && user.value.role !== "只读");
@@ -82,7 +86,10 @@ createApp({
         <button class="btn" @click="doLogin">登录</button>
       </div>
       <div class="msg">{{ msg }}</div>
-      <p style="color:#8a9468;font-size:0.8rem;margin-top:12px">演示：tanner / bark-demo · viewer 只读</p>
+      <p style="color:#8a9468;font-size:0.78rem;margin-top:12px;line-height:1.6">
+        演示：tanner / bark-demo · viewer 只读<br/>
+        主链路：同鼓次双席抢加脂计量落账（乙路径：影子草案升正，正式区升正前冻结）。
+      </p>
     </div>
     <div v-else class="shell">
       <aside class="step-rail">
@@ -95,7 +102,7 @@ createApp({
           </button>
         </nav>
         <div class="step-hint">
-          主骨：入池 → 浸酸 → 封存 → 结批 → 检厚 → 库位 → 发运扣面积
+          主骨：入池 → 浸酸 → 封存 → 结批 → 加脂 → 检厚 → 库位 → 发运扣面积
         </div>
       </aside>
       <div class="main-pane">
@@ -114,6 +121,8 @@ createApp({
           <ViewGauge v-else-if="page==='gauge'" :can-write="canWrite" @msg="onMsg"/>
           <ViewBins v-else-if="page==='bins'" :can-write="canWrite" @msg="onMsg"/>
           <ViewShip v-else-if="page==='ship'" :can-write="canWrite" @msg="onMsg"/>
+          <ViewFat v-else-if="page==='fat'" :can-write="canWrite" @msg="onMsg"/>
+          <ViewDrums v-else-if="page==='drums'" @msg="onMsg"/>
           <ViewStubs v-else-if="page==='stubs'" @msg="onMsg"/>
           <ViewHandbook v-else-if="page==='handbook'" @msg="onMsg"/>
         </div>

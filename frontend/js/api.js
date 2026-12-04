@@ -72,5 +72,17 @@ const BarkApi = (() => {
     stubsTemp: (vatCode) =>
       req("/api/stubs/bath-temp" + (vatCode ? `?vat_code=${encodeURIComponent(vatCode)}` : "")),
     handbook: () => req("/api/handbook"),
+    drums: () => req("/api/drums"),
+    overview: () => req("/api/overview"),
+    fatDoses: (drum, zone) => {
+      const q = new URLSearchParams();
+      if (drum) q.set("drum", drum);
+      if (zone) q.set("zone", zone);
+      const s = q.toString();
+      return req("/api/fat/doses" + (s ? `?${s}` : ""));
+    },
+    fatDose: (body) => req("/api/fat/doses", { method: "POST", body: JSON.stringify(body) }),
+    fatContention: (drum) =>
+      req("/api/fat/contention" + (drum ? `?drum=${encodeURIComponent(drum)}` : "")),
   };
 })();

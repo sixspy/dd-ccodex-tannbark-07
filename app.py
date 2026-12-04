@@ -15,11 +15,14 @@ from backend import (
     bin_flow,
     cut_ship_flow,
     domain_ref,
+    drum_load_flow,
+    fat_dose_flow,
     gauge_flow,
     hide_flow,
     identity,
     liquor_seal_flow,
     mutex,
+    overview_flow,
     ph_stub,
     pickle_flow,
     policy,
@@ -143,6 +146,13 @@ class CutOrderBody(BaseModel):
     gauge_id: int
     sample_m2: float
     ship_to: str = ""
+
+
+class FatDoseBody(BaseModel):
+    side: str
+    drum: str
+    pct: float
+    note: str = ""
 
 
 @app.get("/api/health")
@@ -487,6 +497,52 @@ def api_temp_stub(authorization: str | None = Header(None), x_token: str | None 
 def api_locks(authorization: str | None = Header(None), x_token: str | None = Header(None)):
     _user(authorization, x_token)
     return {"ok": True, "items": mutex.list_locks(conn())}
+
+
+@app.get("/api/drums")
+def api_drums(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "items": drum_load_flow.list_drums(conn())}
+
+
+@app.get("/api/overview")
+def api_overview(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "data": overview_flow.overview(conn())}
+
+
+@app.get("/api/fat/doses")
+def api_fat_doses(
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+    drum: str | None = None,
+    zone: str | None = None,
+):
+    _user(authorization, x_token)
+    return {"ok": True, "items": fat_dose_flow.list_doses(conn(), drum, zone)}
+
+
+@app.post("/api/fat/doses")
+def api_fat_dose(
+    body: FatDoseBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    user = _user(authorization, x_token, write=True)
+    data = fat_dose_flow.submit_dose(
+        conn(), user, side=body.side, drum=body.drum, pct=body.pct, note=body.note
+    )
+    return {"ok": True, **data}
+
+
+@app.get("/api/fat/contention")
+def api_fat_contention(
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+    drum: str | None = None,
+):
+    _user(authorization, x_token)
+    return {"ok": True, "items": fat_dose_flow.list_contention(conn(), drum)}
 
 
 @app.get("/api/handbook")

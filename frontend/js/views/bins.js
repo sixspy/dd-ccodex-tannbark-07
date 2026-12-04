@@ -38,6 +38,9 @@ const ViewBins = {
   <div>
     <div class="panel">
       <h3>成革库位</h3>
+      <p style="font-size:0.8rem;color:#8a9468;line-height:1.6">
+        上架前须正式结批；加脂鼓次升正不改变库位面积口径，库位仍按平方米计量。
+      </p>
       <table class="data">
         <thead><tr><th>库位</th><th>巷道</th><th>层</th><th>容量</th><th>已用</th><th>批次</th><th>状态</th></tr></thead>
         <tbody>

@@ -20,7 +20,7 @@ def db_path() -> Path:
 def connect(path: Path | None = None) -> sqlite3.Connection:
     p = path or db_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(p), check_same_thread=False)
+    conn = sqlite3.connect(str(p), check_same_thread=False, timeout=30.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -208,6 +208,54 @@ CREATE TABLE IF NOT EXISTS mutex_locks (
   UNIQUE(kind, ref_id)
 );
 
+-- tannbark-07：转鼓与加脂计量。鼓次负荷由加脂升正方单点更新。
+CREATE TABLE IF NOT EXISTS tann_drums (
+  id INTEGER PRIMARY KEY,
+  drum_code TEXT NOT NULL UNIQUE,
+  capacity_pct REAL NOT NULL DEFAULT 100,
+  status TEXT NOT NULL DEFAULT '空闲',
+  batch_id INTEGER REFERENCES tan_batches(id),
+  fat_side TEXT NOT NULL DEFAULT '',
+  fat_pct REAL NOT NULL DEFAULT 0,
+  load_pct REAL NOT NULL DEFAULT 0,
+  formal_rows INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+
+-- 影子加脂草案：zone='draft' 承载请求；升正后 zone='formal'。
+CREATE TABLE IF NOT EXISTS fat_doses (
+  id INTEGER PRIMARY KEY,
+  drum_code TEXT NOT NULL,
+  side TEXT NOT NULL,
+  pct REAL NOT NULL,
+  zone TEXT NOT NULL DEFAULT 'draft',
+  state TEXT NOT NULL DEFAULT 'pending',
+  operator TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  promoted_at TEXT NOT NULL DEFAULT ''
+);
+
+-- 落库边界：同一鼓次正式加脂至多一行，库层可断言。
+CREATE UNIQUE INDEX IF NOT EXISTS ux_fat_formal_per_drum
+  ON fat_doses(drum_code) WHERE zone='formal';
+
+-- 败方争用痕：互斥败方只在此留痕。
+CREATE TABLE IF NOT EXISTS fat_contention (
+  id INTEGER PRIMARY KEY,
+  drum_code TEXT NOT NULL,
+  mutex_kind TEXT NOT NULL,
+  winner_side TEXT NOT NULL,
+  loser_side TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  logged_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fat_overview_idx (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY,
   actor TEXT NOT NULL,
@@ -259,6 +307,7 @@ def load_seed(conn: sqlite3.Connection) -> None:
         "leather_bins": "leather_bins",
         "cut_ship_orders": "cut_ship_orders",
         "hide_area_ledger": "hide_area_ledger",
+        "tann_drums": "tann_drums",
     }
     for key, table in mapping.items():
         _insert_ignore(conn, table, raw.get(key, []))
@@ -272,6 +321,10 @@ def bootstrap(conn: sqlite3.Connection | None = None) -> sqlite3.Connection:
     n = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     if n == 0:
         load_seed(c)
+    else:
+        # 既有部署不重灌种子；仅补建空的新表（tannbark-07 转鼓台账）。
+        # 登录栈与既有数据文件原样保留。
+        _seed_new_tables(c)
     c.execute(
         "INSERT OR REPLACE INTO meta_flags (key, value) VALUES ('schema_version', '1.0.0')"
     )
@@ -279,6 +332,15 @@ def bootstrap(conn: sqlite3.Connection | None = None) -> sqlite3.Connection:
     if own:
         return c
     return c
+
+
+def _seed_new_tables(conn: sqlite3.Connection) -> None:
+    """对新表做「空则补种」，避免老库升级后转鼓台账为空。"""
+    if not FIXTURES.is_file():
+        return
+    raw = json.loads(FIXTURES.read_text(encoding="utf-8"))
+    if conn.execute("SELECT COUNT(*) FROM tann_drums").fetchone()[0] == 0:
+        _insert_ignore(conn, "tann_drums", raw.get("tann_drums", []))
 
 
 def stats(conn: sqlite3.Connection) -> dict[str, Any]:
